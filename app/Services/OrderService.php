@@ -18,10 +18,13 @@ class OrderService
     public function create(array $data): Order
     {
         return DB::transaction(function () use ($data) {
-            $items = collect($data['items']);
+            $items = collect($data['items'])->map(fn (array $item) => [
+                'product_id' => (int) $item['product_id'],
+                'quantity' => (int) $item['quantity'],
+            ]);
 
             $products = Product::query()
-                ->whereIn('id', $items->pluck('product_id'))
+                ->whereIn('id', $items->pluck('product_id')->all())
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -36,9 +39,11 @@ class OrderService
                 }
             }
 
-            $totalAmount = $items->sum(function (array $item) use ($products) {
-                $product = $products->price * $item['quantity'];
-            });
+            $totalAmount = $items->reduce(function (float $total, array $item) use ($products) {
+                $product = $products->get($item['product_id']);
+
+                return $total + ((float) $product->price * $item['quantity']);
+            }, 0);
 
             $order = $this->orders->create([
                 'status' => 'pending',
