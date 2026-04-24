@@ -1,58 +1,249 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Mini Order API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API для управління замовленнями в невеликому e-commerce сервісі.
 
-## About Laravel
+## Tech Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.4
+- Laravel
+- MySQL 8.0
+- Nginx
+- Docker / Docker Compose
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Створення замовлення
+- Перегляд замовлення
+- Зміна статусу замовлення
+- Перевірка залишків товару на складі
+- Автоматичний розрахунок total amount
+- Збереження ціни товару на момент замовлення
+- Транзакції при створенні замовлення
+- Eager loading для уникнення N+1
+- Form Request validation
+- Service layer
+- Repository pattern
+- Feature tests
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Installation
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone <repository-url>
+cd mini-order-api
+```
+```bash
+docker compose up -d --build
+```
+```bash
+docker compose exec app composer install
+```
+```bash
+docker compose exec app cp .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Налаштувати .env
 
-## Contributing
+```env
+APP_URL=http://localhost:8080
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=mini_order_api
+DB_USERNAME=laravel
+DB_PASSWORD=password
 
-## Code of Conduct
+SESSION_DRIVER=file
+```
+```bash
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Application URL
 
-## Security Vulnerabilities
+```url
+http://localhost:8080
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## API Endpoints
 
-## License
+### Create order
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```http request
+POST /api/orders
+```
+
+Request
+
+```json
+{
+  "items": [
+    {
+      "product_id": 1,
+      "quantity": 2
+    },
+    {
+      "product_id": 3,
+      "quantity": 1
+    }
+  ]
+}
+```
+
+Example
+
+```bash
+curl -X POST http://localhost:8080/api/orders \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "items": [
+      { "product_id": 1, "quantity": 2 },
+      { "product_id": 3, "quantity": 1 }
+    ]
+  }'
+```
+
+Response
+
+```json
+{
+  "data": {
+    "id": 1,
+    "status": "pending",
+    "total_amount": "220.00",
+    "items": [
+      {
+        "product_id": 1,
+        "name": "Product A",
+        "quantity": 2,
+        "price_at_order": "50.00"
+      },
+      {
+        "product_id": 3,
+        "name": "Product C",
+        "quantity": 1,
+        "price_at_order": "120.00"
+      }
+    ],
+    "created_at": "2026-04-24T10:15:15.000000Z"
+  }
+}
+```
+
+### Get order
+
+```http request
+GET /api/orders/{id}
+```
+
+Example
+
+```bash
+curl -X GET http://localhost:8080/api/orders/1 \
+  -H "Accept: application/json"
+```
+
+### Update order status
+
+```http request
+PATCH /api/orders/{id}/status
+```
+
+Allowed status transitions
+
+- pending    -> processing
+- processing -> completed
+- pending    -> cancelled
+
+Request
+
+```json
+{
+  "status": "processing"
+}
+```
+
+Example
+
+```bash
+curl -X PATCH http://localhost:8080/api/orders/1/status \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "status": "processing"
+  }'
+```
+
+## Validation and Business Errors
+
+If product stock is not enough, API returns 422:
+
+```json
+{
+  "message": "Not enough stock for product Product A. Available: 1, requested: 3.",
+  "errors": {
+    "items": [
+      "Not enough stock for product Product A. Available: 1, requested: 3."
+    ]
+  }
+}
+```
+
+Invalid status transition also returns 422.
+
+## Running Tests
+
+Create test database:
+
+```bash
+docker compose exec mysql mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS mini_order_api_test;"
+```
+
+Grant permissions:
+
+```bash
+docker compose exec mysql mysql -uroot -proot -e "GRANT ALL PRIVILEGES ON mini_order_api_test.* TO 'laravel'@'%'; FLUSH PRIVILEGES;"
+```
+
+Run tests:
+
+```bash
+docker compose exec app php artisan test
+```
+
+Run only order creation tests:
+
+```bash
+docker compose exec app php artisan test --filter=CreateOrderTest
+```
+
+## Project Structure
+
+```plain text
+app/
+├── Http/
+│   ├── Controllers/Api/OrderController.php
+│   ├── Requests/StoreOrderRequest.php
+│   ├── Requests/UpdateOrderStatusRequest.php
+│   └── Resources/OrderResource.php
+├── Models/
+│   ├── Product.php
+│   ├── Order.php
+│   └── OrderItem.php
+├── Repositories/OrderRepository.php
+└── Services/OrderService.php
+```
+
+## Notes
+
+Business logic is placed in OrderService.
+
+Controllers are responsible only for HTTP request handling and returning responses.
+
+Database queries related to orders are placed in OrderRepository.
+
+Order creation is wrapped in a database transaction.
+
+Products are loaded with lockForUpdate() during order creation to avoid race conditions with stock updates.
