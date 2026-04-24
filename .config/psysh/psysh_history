@@ -1,0 +1,4 @@
+\App\Models\Product::first()->orderItems;
+\App\Models\Order::with('items.product')->first();
+\App\Models\Product::first()->orderItems;
+\App\Models\Order::with('items.product')->first();
