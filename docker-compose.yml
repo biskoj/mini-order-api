@@ -1,0 +1,48 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: mini_order_app
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+        depends_on:
+            - mysql
+        networks:
+            - mini_order_network
+
+    nginx:
+        image: nginx:alpine
+        container_name: mini_order_nginx
+        ports:
+            - "8080:80"
+        volumes:
+            - ./:/var/www
+            - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+        depends_on:
+            - app
+        networks:
+            - mini_order_network
+
+    mysql:
+        image: mysql:8.0
+        container_name: mini_order_mysql
+        ports:
+            - "3307:3306"
+        environment:
+            MYSQL_DATABASE: mini_order_api
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_PASSWORD: password
+            MYSQL_USER: laravel
+        volumes:
+            - mini_order_mysql_data:/var/lib/mysql
+        networks:
+            - mini_order_network
+
+volumes:
+    mini_order_mysql_data:
+
+networks:
+    mini_order_network:
+        driver: bridge
